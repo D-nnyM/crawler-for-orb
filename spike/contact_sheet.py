@@ -1,11 +1,12 @@
 """THROWAWAY: a page of the image-style clusters with thumbnails (hotlinked from each creator's own site, for review only).
-python spike/contact_sheet.py data/spike/image_styles.json out.html"""
+python spike/contact_sheet.py data/spike/image_styles.json out.html [thumbs.json]"""
 import html
 import json
 import sys
 
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 by = {s["url"]: s for s in d["sites"]}
+thumbs = json.load(open(sys.argv[3], encoding="utf-8")) if len(sys.argv) > 3 else {}
 e = html.escape
 out = ["""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Image styles: contact sheet</title>
 <style>:root{color-scheme:dark}body{margin:0;background:#0b0d10;color:#d8dde3;font:14px/1.45 Inter,system-ui,sans-serif;padding:20px 16px 60px}
@@ -25,7 +26,7 @@ for c in sorted(d["clusters"], key=lambda c: -c["n"]):
     for u in c["samples"]:
         s = by[u]
         tip = e(s["name"]) + " — " + ", ".join(f"{e(n)} {p:.2f}" for n, p in s.get("top", [])[:2])
-        out.append(f'<a class="t" href="{e(u)}" target="_blank" rel="noopener noreferrer" title="{tip}" style="background-image:url(\'{e(s["img"])}\')"><span>{e(s["name"][:30])}</span></a>')
+        out.append(f'<a class="t" href="{e(u)}" target="_blank" rel="noopener noreferrer" title="{tip}" style="background-image:url(\'{e(thumbs.get(u) or s["img"])}\')"><span>{e(s["name"][:30])}</span></a>')
     out.append("</div></section>")
 open(sys.argv[2], "w", encoding="utf-8").write("\n".join(out))
 print(len(out))

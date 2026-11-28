@@ -25,7 +25,13 @@ jobs:
           CRAWLER_CONTACT: ${{ secrets.CRAWLER_CONTACT }}
         run: |
           if [ -z "$CRAWLER_CONTACT" ]; then echo "::error::Add the CRAWLER_CONTACT secret."; exit 1; fi
-          python spike/image_styles.py --contact "$CRAWLER_CONTACT"
+          python spike/image_styles.py --contact "$CRAWLER_CONTACT" --sheet-dir /tmp/sheet
+          python spike/contact_sheet.py data/spike/image_styles.json /tmp/sheet/image_style_sheet.html /tmp/sheet/thumbs.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contact-sheet
+          path: /tmp/sheet/image_style_sheet.html
+          retention-days: 3
       - name: Commit the result
         run: |
           git config user.name "github-actions[bot]"

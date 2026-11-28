@@ -76,6 +76,7 @@ def main(argv=None) -> int:
     ap.add_argument("--contact", required=True)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--clusters", type=int, default=30)
+    ap.add_argument("--sheet-dir", help="also write small review thumbnails (not committed) here, for the contact sheet")
     ap.add_argument("--fake", action="store_true", help="random vectors instead of the model (plumbing test)")
     a = ap.parse_args(argv)
     sf.UA = sf.UA_TEMPLATE.format(contact=a.contact)
@@ -141,6 +142,18 @@ def main(argv=None) -> int:
         # members closest to the centre show best what the cluster looks like
         order = np.argsort(-(V[km.labels_ == c] @ cen))
         clusters.append({"id": c, "n": len(members), "top": top(cen, 5), "samples": [members[i]["url"] for i in order[:14]]})
+    if a.sheet_dir and images:
+        import base64
+        from PIL import ImageOps
+        thumbs = {}
+        for c in clusters:
+            for u in c["samples"]:
+                if u in images:
+                    buf = io.BytesIO()
+                    ImageOps.fit(images[u], (120, 120)).save(buf, "JPEG", quality=60)
+                    thumbs[u] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+        Path(a.sheet_dir).mkdir(parents=True, exist_ok=True)
+        (Path(a.sheet_dir) / "thumbs.json").write_text(json.dumps(thumbs), encoding="utf-8")
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "image_styles.json").write_text(json.dumps({"model": MODEL if not a.fake else "fake", "sites": sites, "clusters": clusters},
                                                       ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
