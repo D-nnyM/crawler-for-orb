@@ -41,7 +41,9 @@ import warnings
 from collections import Counter, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from html import unescape
-from urllib.parse import quote, urldefrag, urljoin, urlparse
+from urllib.parse import ParseResult, quote, urldefrag
+from urllib.parse import urljoin as _urljoin
+from urllib.parse import urlparse as _urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -54,6 +56,24 @@ try:  # bio text that merely looks like a URL is harmless; the warning only conf
     warnings.filterwarnings("ignore", category=MarkupResemblesLocatorWarning)
 except ImportError:  # older bs4 has no such warning
     pass
+
+
+
+def urljoin(base, href):
+    """urllib's urljoin, but a malformed link (e.g. "http://[x") gives "" instead of crashing the crawl."""
+    try:
+        return _urljoin(base, href)
+    except ValueError:
+        return ""
+
+
+def urlparse(url, *args, **kwargs):
+    """urllib's urlparse, but a malformed address gives an empty result instead of crashing the crawl."""
+    try:
+        return _urlparse(url, *args, **kwargs)
+    except ValueError:
+        return ParseResult("", "", "", "", "", "")
+
 
 __version__ = "0.6.0.20"  # keep in step with pyproject.toml and CHANGELOG.md; the last number goes up per iteration
 UA_TEMPLATE = "ShopFinderExperiment/" + __version__ + " (personal research script; contact: {contact})"

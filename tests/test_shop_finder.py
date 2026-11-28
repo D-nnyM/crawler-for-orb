@@ -1687,5 +1687,14 @@ class HandleTableTests(unittest.TestCase):
         self.assertNotIn("Handles file", out)
 
 
+class MalformedLinkTests(unittest.TestCase):
+    def test_bad_links_do_not_crash_the_crawl(self):
+        html = '<html><head><title>Mia</title></head><body><a href="http://[broken">x</a><a href="https://ok.example/">y</a></body></html>'
+        res = sf.analyze(html, "https://mia.example/")
+        self.assertIn("title", res)
+        self.assertEqual(sf.urljoin("https://a.example/", "http://[x"), "")
+        self.assertEqual(sf.urlparse("http://[x").netloc, "")
+
+
 if __name__ == "__main__":
     unittest.main()
