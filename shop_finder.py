@@ -80,7 +80,7 @@ def urlparse(url, *args, **kwargs):
         return ParseResult("", "", "", "", "", "")
 
 
-__version__ = "0.6.1.0"  # keep in step with pyproject.toml and CHANGELOG.md; the last number goes up per iteration
+__version__ = "0.6.1.2"  # keep in step with pyproject.toml and CHANGELOG.md; the last number goes up per iteration
 UA_TEMPLATE = "ShopFinderExperiment/" + __version__ + " (personal research script; contact: {contact})"
 DEFAULT_CONTACT = "you@example.com"
 UA = UA_TEMPLATE.format(contact=DEFAULT_CONTACT)  # replaced at runtime by --contact
@@ -846,7 +846,10 @@ class Fetcher:
             ctype = r.headers.get("Content-Type", "")
             if not accept_any and "html" not in ctype.lower():
                 return r.status_code, None, f"not html ({ctype.lower() or 'unknown'})"
-            body = r.raw.read(MAX_BYTES, decode_content=True)
+            try:
+                body = r.raw.read(MAX_BYTES, decode_content=True)
+            except Exception as e:  # noqa: BLE001  (a download cut off midway is a failed visit, never a crashed run)
+                return r.status_code, None, f"read failed: {type(e).__name__}"
             return r.status_code, decode_body(body, ctype), None
         finally:
             r.close()

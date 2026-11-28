@@ -1744,3 +1744,28 @@ class ImageColumnTests(unittest.TestCase):
 
     def test_thin_page_has_no_images(self):
         self.assertEqual(sf.analyze("<html><body>hi</body></html>", "https://sam.example/")["images"], [])
+
+
+class CutOffDownloadTests(unittest.TestCase):
+    def test_a_download_cut_off_midway_is_a_failed_visit_not_a_crash(self):
+        import urllib3
+
+        class Resp:
+            status_code = 200
+            headers = {"Content-Type": "text/html"}
+
+            class raw:
+                @staticmethod
+                def read(n, decode_content=True):
+                    raise urllib3.exceptions.ProtocolError("Connection broken: IncompleteRead(12 bytes read, 99 more expected)")
+
+            @staticmethod
+            def close():
+                pass
+
+        f = sf.Fetcher(0)
+        f.allowed = lambda url: True
+        f.session.get = lambda *a, **k: Resp
+        status, body, err = f.get("https://a.example/")
+        self.assertIsNone(body)
+        self.assertIn("ProtocolError", err)

@@ -4,7 +4,7 @@ The data side of the **scrying orb**, a project that lets people browse the web 
 independent creators (artists, makers, musicians, designers, writers and more). This repository finds the sites, checks that
 they are alive, and keeps the shared data. The globe itself is built elsewhere from this data.
 
-Current version: **0.6.1.0**
+Current version: **0.6.1.2**
 
 ## What runs here (GitHub Actions)
 

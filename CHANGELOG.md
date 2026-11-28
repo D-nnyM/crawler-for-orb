@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1.2
+
+- Fix: a page whose download was cut off midway crashed the whole crawl run; it now counts as a failed visit.
+
 ## 0.6.1.0
 
 - New **Look groups**: up to 4 content images per site are recorded (`images`, `images_on` columns, filled for earlier sites by the backfill). `looks_job.py` embeds them with CLIP ViT-B/16, drops logos and text graphics, averages one vector per site, clusters sites into about 40 groups and names a group only when the model's best style also wins among the group's own sites.
