@@ -75,7 +75,7 @@ def urlparse(url, *args, **kwargs):
         return ParseResult("", "", "", "", "", "")
 
 
-__version__ = "0.6.0.20"  # keep in step with pyproject.toml and CHANGELOG.md; the last number goes up per iteration
+__version__ = "0.6.0.22"  # keep in step with pyproject.toml and CHANGELOG.md; the last number goes up per iteration
 UA_TEMPLATE = "ShopFinderExperiment/" + __version__ + " (personal research script; contact: {contact})"
 DEFAULT_CONTACT = "you@example.com"
 UA = UA_TEMPLATE.format(contact=DEFAULT_CONTACT)  # replaced at runtime by --contact

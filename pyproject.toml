@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crawler-for-orb"
-version = "0.6.0.20"
+version = "0.6.0.22"
 description = "Finds small independent creators on the open web and keeps the shared data behind the scrying orb."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,11 +14,10 @@ dependencies = ["requests>=2.31", "beautifulsoup4>=4.12"]
 dev = ["ruff>=0.6"]
 
 [tool.setuptools]
-py-modules = ["shop_finder", "categories", "run_incremental", "review_queue", "textfix", "curlie_import", "pulse_check"]
+py-modules = ["shop_finder", "categories", "run_incremental", "review_queue", "textfix"]
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["spike"]
 target-version = "py310"
 
 [tool.ruff.lint]

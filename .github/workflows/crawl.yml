@@ -6,8 +6,7 @@ name: Crawl
 
 on:
   schedule:
-    - cron: "17 5 * * *" # 05:17 UTC (off the hour, when GitHub's queues are quieter)
-    - cron: "17 17 * * *" # and 17:17 UTC; the crawl does nothing once max_total_sites in data/crawl_config.json is reached
+    - cron: "17 1,5,9,13,17,21 * * *" # six times a day (off the hour, when GitHub queues are quieter)
   workflow_dispatch:
 
 permissions:
