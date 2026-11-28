@@ -80,13 +80,13 @@ def build_looks(sites: list[dict], fetch, model, names: list[str], today: date, 
     uses = Counter(u for s in sites for u in set(s["images"]))
     wanted = sorted(u for u, n in uses.items() if n < SHARED_AT)
     with ThreadPoolExecutor(max_workers=32) as pool:
-        fetched = dict(zip(wanted, pool.map(fetch, wanted)))
+        fetched = dict(zip(wanted, pool.map(fetch, wanted), strict=True))
     got = [u for u in wanted if fetched[u][0] is not None]
     vec, logo = {}, {}
     for i in range(0, len(got), 32):
         batch = got[i:i + 32]
         V, L = model.embed_images([fetched[u][0] for u in batch])
-        for u, v, p in zip(batch, _unit(np.asarray(V, dtype="float32")), L):
+        for u, v, p in zip(batch, _unit(np.asarray(V, dtype="float32")), L, strict=True):
             vec[u], logo[u] = v, float(p)
     if keep_images is not None:
         keep_images.update({u: fetched[u][0] for u in got})
@@ -119,7 +119,7 @@ def build_looks(sites: list[dict], fetch, model, names: list[str], today: date, 
         group_name[gid[c]] = nm
         groups.append({"id": gid[c], "n": int(members.sum()), "name": nm})
     out_sites = {}
-    for u, v, c, n in zip(urls, V, labels, n_img):
+    for u, v, c, n in zip(urls, V, labels, n_img, strict=True):
         p = softmax_scores(v, T)
         top = np.argsort(-p)[:3]
         g = gid[int(c)]
