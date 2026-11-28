@@ -12,7 +12,7 @@ PAGE = """<html lang="fr"><head><title>Gothic ceramics</title></head><body><foot
 
 
 def row(url, **kw):
-    base = {"kind": "seed-site", "url": url, "fetched": "True", "error": "", "profiled_on": "", "host": url.split("/")[2],
+    base = {"kind": "seed-site", "url": url, "fetched": "True", "error": "", "profiled_on": "", "images": "", "images_on": "", "host": url.split("/")[2],
             "styles": "", "moods": "", "style_evidence": "", "lang": "", "last_active": ""}
     base.update(kw)
     return base
@@ -30,7 +30,7 @@ class StubFetcher:
 
 class BackfillTests(unittest.TestCase):
     def test_pick_skips_profiled_rows(self):
-        rows = [row("https://a.example/"), row("https://b.example/", profiled_on="2026-11-01"),
+        rows = [row("https://a.example/"), row("https://b.example/", profiled_on="2026-11-01", images_on="2026-11-01"),
                 row("https://c.example/", error="HTTP 404", fetched="False"), row("https://d.example/", kind="shop-link")]
         self.assertEqual([r["url"] for r in bp.pick_unprofiled(rows, 10)], ["https://a.example/"])
 
@@ -93,6 +93,37 @@ class BackfillTests(unittest.TestCase):
                 out = list(csv.DictReader(f))
             self.assertEqual(out[0]["styles"], "Gothic")
             self.assertIn("profiled_on", out[0])
+
+    def test_pick_includes_rows_missing_images(self):
+        rows = [row("https://a.example/", profiled_on="2026-11-01")]
+        self.assertEqual([r["url"] for r in bp.pick_unprofiled(rows, 10)], ["https://a.example/"])
+
+    def test_run_fills_images(self):
+        page = PAGE.replace("<body>", '<body><img src="/pot.jpg">')
+        rows = [row("https://a.example/")]
+        bp.run(rows, StubFetcher({"https://a.example/": page}), limit=10, workers=1, budget_s=30, today=TODAY)
+        self.assertEqual(rows[0]["images"], "https://a.example/pot.jpg")
+        self.assertEqual(rows[0]["images_on"], "2026-11-28")
+
+    def test_refusal_still_marks_images_on(self):
+        class Blocked(StubFetcher):
+            def get(self, url, **_):
+                return None, None, "blocked by robots.txt (or robots.txt unreachable)"
+        rows = [row("https://a.example/")]
+        bp.run(rows, Blocked({}), limit=10, workers=1, budget_s=30, today=TODAY)
+        self.assertEqual(rows[0]["images_on"], "2026-11-28")
+        self.assertEqual(bp.pick_unprofiled(rows, 10), [])
+
+    def test_file_round_trip_adds_image_columns(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "sites.csv"
+            with open(path, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=["kind", "url", "fetched", "error", "host"])
+                w.writeheader()
+                w.writerow({"kind": "seed-site", "url": "https://a.example/", "fetched": "True", "error": "", "host": "a.example"})
+            rows, cols = bp.read_sites(path)
+            self.assertIn("images_on", cols)
+            self.assertEqual(rows[0]["images"], "")
 
 
 if __name__ == "__main__":

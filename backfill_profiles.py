@@ -3,7 +3,7 @@
     python backfill_profiles.py --contact you@example.com [--limit 3000] [--budget 1500]
 
 One polite request per site (robots.txt honoured by the Fetcher). Sites that cannot be read now get an error and leave
-the globe; sites that only block robots keep their data. Rows already marked in ``profiled_on`` are never visited
+the globe; sites that only block robots keep their data. Rows already marked in ``profiled_on`` and ``images_on`` are never visited
 again, so a stopped run can simply be started again.
 """
 
@@ -24,14 +24,14 @@ import shop_finder as sf
 from textfix import redact_emails
 
 SITES = Path("data/master/sites.csv")
-NEW_COLUMNS = ["styles", "moods", "style_evidence", "lang", "last_active", "profiled_on"]
+NEW_COLUMNS = ["styles", "moods", "style_evidence", "lang", "last_active", "profiled_on", "images", "images_on"]
 
 
 def pick_unprofiled(rows: list[dict], limit: int, per_host: int = 5) -> list[dict]:
     """Site rows that were read once and have not been profiled yet: at most per_host per host, hosts interleaved."""
     by_host: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
-        if r.get("kind") != "seed-site" or r.get("fetched") not in (True, "True") or r.get("error") or r.get("profiled_on"):
+        if r.get("kind") != "seed-site" or r.get("fetched") not in (True, "True") or r.get("error") or (r.get("profiled_on") and r.get("images_on")):
             continue
         if len(by_host[r.get("host", "")]) < per_host:
             by_host[r.get("host", "")].append(r)
@@ -49,7 +49,7 @@ def pick_unprofiled(rows: list[dict], limit: int, per_host: int = 5) -> list[dic
 
 def profile_row(row: dict, fetcher, today: date) -> None:
     _, html, err = fetcher.get(row["url"])
-    row["profiled_on"] = today.isoformat()
+    row["profiled_on"] = row["images_on"] = today.isoformat()
     if err:
         refused = err.startswith("blocked by robots") or err in ("HTTP 401", "HTTP 403", "HTTP 429")
         if not refused:  # a robots block or a refusal is the owner's choice or a rate limit, not a dead site
@@ -57,7 +57,8 @@ def profile_row(row: dict, fetcher, today: date) -> None:
         return
     res = sf.analyze(html, row["url"], today)
     row.update(styles="|".join(res["styles"]), moods="|".join(res["moods"]),
-               style_evidence=redact_emails(" | ".join(res["style_evidence"])), lang=res["lang"], last_active=res["last_active"])
+               style_evidence=redact_emails(" | ".join(res["style_evidence"])), lang=res["lang"], last_active=res["last_active"],
+               images="|".join(res["images"]))
 
 
 def run(rows: list[dict], fetcher, limit: int, workers: int, budget_s: int, today: date | None = None) -> int:
