@@ -40,6 +40,7 @@ import urllib.robotparser as robotparser
 import warnings
 from collections import Counter, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from html import unescape
 from urllib.parse import ParseResult, quote, urldefrag
 from urllib.parse import urljoin as _urljoin
@@ -48,6 +49,9 @@ from urllib.parse import urlparse as _urlparse
 import requests
 from bs4 import BeautifulSoup
 
+from freshness import newest_signal, page_language
+from style_match import PageText, StyleMatcher
+from styles import load_styles
 from textfix import decode_body, redact_emails
 
 try:  # bio text that merely looks like a URL is harmless; the warning only confuses
@@ -1095,7 +1099,18 @@ def independence_score(sig, site_type, has_about):
     return score, ev
 
 
-def analyze(html, url):
+_MATCHER = None
+
+
+def get_matcher():
+    """The style matcher, built once from data/styles.csv."""
+    global _MATCHER
+    if _MATCHER is None:
+        _MATCHER = StyleMatcher(load_styles())
+    return _MATCHER
+
+
+def analyze(html, url, today=None):
     """Decide whether a page is a storefront, and profile it (content, fields, signals, site type)."""
     soup = BeautifulSoup(html, "html.parser")
     low = html.lower()
@@ -1144,6 +1159,7 @@ def analyze(html, url):
     image = _meta(soup, "og:image", "twitter:image")
     if image:
         image = urljoin(url, image)
+    headings = tuple(" ".join(h.get_text(" ", strip=True).split()) for h in soup.find_all(["h1", "h2", "h3"])[:12])
     for t in soup(["script", "style", "noscript", "svg"]):
         t.decompose()
     paras = [" ".join(p.get_text(" ", strip=True).split()) for p in soup.find_all("p")]
@@ -1153,6 +1169,8 @@ def analyze(html, url):
     empty_phrase = bool(EMPTY_SHOP.search(text))
 
     rate, nwords = first_person_rate(text)
+    hits = get_matcher().match(PageText(title, description, headings, text))
+    active, _ = newest_signal(html, None, today or date.today())
     hosting = hosting_of(host)
     sig = {
         "affiliate": affiliate,
@@ -1185,6 +1203,11 @@ def analyze(html, url):
         "text_sample": sample,
         "words": nwords,
         "thin": nwords < 30,
+        "styles": [h.name for h in hits if not h.mood],
+        "moods": [h.name for h in hits if h.mood],
+        "style_evidence": [f"{h.name}: {', '.join(h.matched)}" for h in hits],
+        "lang": page_language(html),
+        "last_active": active.isoformat() if active else "",
         "fields": detect_fields(title + " " + description, text),
         "hosting": hosting,
         "site_type": site_type,
@@ -1521,6 +1544,12 @@ def blank_row(seed, url, text):
         "description": "",
         "text_sample": "",
         "og_image": "",
+        "styles": "",
+        "moods": "",
+        "style_evidence": "",
+        "lang": "",
+        "last_active": "",
+        "profiled_on": "",
         "seed": seed,
         "link_text": text,
         "host": urlparse(url).netloc,
@@ -1567,6 +1596,12 @@ def fill_row(row, res, content=False):
             hosting=res["hosting"],
             site_type=res["site_type"],
             fields=",".join(res["fields"]),
+            styles="|".join(res["styles"]),
+            moods="|".join(res["moods"]),
+            style_evidence=redact_emails(" | ".join(res["style_evidence"])),
+            lang=res["lang"],
+            last_active=res["last_active"],
+            profiled_on=date.today().isoformat(),
             indie_score=res["indie_score"],
             indie_evidence=redact_emails(" | ".join(res["indie_evidence"])),
             trackers=res["trackers"],

@@ -571,6 +571,34 @@ class FieldAndProfileTests(unittest.TestCase):
         self.assertTrue(res["thin"])
         self.assertIn("thin text (JS-rendered?)", res["indie_evidence"])
 
+    def test_profile_tags_styles(self):
+        html = """<html lang="de"><head><title>Gothic ceramics</title></head><body>
+        <h1>Moody clay from a small studio</h1><footer>&copy; 2021 Sam</footer>
+        <p>I make mugs and bowls by hand in a small studio, then fire them in a gas kiln every month.</p></body></html>"""
+        res = sf.analyze(html, "https://sam.example/")
+        self.assertIn("Gothic", res["styles"])
+        self.assertIn("Moody", res["moods"])  # the heading reached the matcher
+        self.assertTrue(any(e.startswith("Gothic: ") for e in res["style_evidence"]))
+        self.assertEqual(res["lang"], "de")
+        self.assertTrue(res["last_active"].startswith("2021"))
+
+    def test_profile_thin_page_has_no_styles(self):
+        res = sf.analyze("<html><body><p>hello there</p></body></html>", "https://sam.example/")
+        self.assertEqual((res["styles"], res["moods"], res["style_evidence"], res["last_active"]), ([], [], [], ""))
+
+    def test_fill_row_writes_style_columns(self):
+        html = """<html><head><title>Gothic and goth ceramics</title></head><body>
+        <h1>Write to sam@example.com</h1>
+        <p>I make mugs and bowls by hand in a small studio, then fire them in a gas kiln every month.</p></body></html>"""
+        res = sf.analyze(html, "https://sam.example/")
+        row = sf.blank_row("https://sam.example/", "https://sam.example/", "(site)")
+        sf.fill_row(row, res, content=True)
+        self.assertEqual(row["styles"], "Goth|Gothic")  # equal scores sort by name
+        self.assertEqual(row["moods"], "")
+        self.assertRegex(row["profiled_on"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertNotIn("@", row["style_evidence"])
+        self.assertEqual(row["lang"], "")
+
     def test_hosting_of(self):
         self.assertEqual(sf.hosting_of("sam.blogspot.com"), "blogspot")
         self.assertEqual(sf.hosting_of("band.bandcamp.com"), "bandcamp")
