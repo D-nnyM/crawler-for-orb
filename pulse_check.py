@@ -217,7 +217,7 @@ def write_shard(folder: Path, rows: list[dict], today: date) -> Path:
 
 
 def pick_batch(catalogue: list[dict], pulse: dict[str, dict], today: date, limit: int, per_host: int,
-               recheck_days: int = 30) -> list[dict]:
+               recheck_days: int = 30, kinds: str = "") -> list[dict]:
     """Unchecked sites first (independent-looking ones before the rest), then failing ones, then the oldest checks;
     at most per_host sites from one host and interleaved by host so no host is hit in a burst."""
     def due(row):
@@ -233,6 +233,8 @@ def pick_batch(catalogue: list[dict], pulse: dict[str, dict], today: date, limit
     rng = random.Random(today.toordinal())
     buckets: dict[tuple, list[dict]] = defaultdict(list)
     for row in catalogue:
+        if kinds and row["kind"] not in kinds:
+            continue
         rank = due(row)
         if rank is not None:
             buckets[(rank, urlsplit(row["url"]).netloc.lower())].append(row)
@@ -257,12 +259,12 @@ def pick_batch(catalogue: list[dict], pulse: dict[str, dict], today: date, limit
 
 
 def run(catalogue_path: Path, folder: Path, contact: str, limit: int, workers: int, budget_s: int,
-        per_host: int = 5, today: date | None = None) -> dict:
+        per_host: int = 5, today: date | None = None, kinds: str = "") -> dict:
     today = today or date.today()
     shop_finder.UA = shop_finder.UA_TEMPLATE.format(contact=contact)
     catalogue = list(read_catalogue(catalogue_path))
     pulse = read_pulse(folder)
-    batch = pick_batch(catalogue, pulse, today, limit, per_host)
+    batch = pick_batch(catalogue, pulse, today, limit, per_host, kinds=kinds)
     fetcher = shop_finder.Fetcher(1.0, ua=shop_finder.UA)
     deadline = time.time() + budget_s
     results: list[dict] = []
@@ -293,9 +295,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--contact", required=True, help="email or website shown to the sites in the User-Agent")
     parser.add_argument("--limit", type=int, default=20000)
     parser.add_argument("--workers", type=int, default=64)
+    parser.add_argument("--kinds", default="", help="only check entries of these kinds, e.g. 'obp' (default: all)")
     parser.add_argument("--budget", type=int, default=1500, help="seconds before the run stops starting new checks")
     args = parser.parse_args(argv)
-    print(run(args.catalogue, args.out, args.contact, args.limit, args.workers, args.budget))
+    print(run(args.catalogue, args.out, args.contact, args.limit, args.workers, args.budget, kinds=args.kinds))
     return 0
 
 

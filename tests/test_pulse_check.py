@@ -94,6 +94,10 @@ class BatchAndShardTests(unittest.TestCase):
         self.assertEqual({hosts[0], hosts[1], hosts[2]}, {"a.example", "b.example", "big.example"})  # independent first
         self.assertEqual(hosts[-1], "org.example")
 
+    def test_kinds_filter(self):
+        batch = pc.pick_batch(self.rows(), {}, TODAY, limit=100, per_host=9, kinds="o")
+        self.assertTrue(batch and all(r["kind"] == "o" for r in batch))
+
     def test_dead_and_fresh_checks_are_skipped(self):
         rows = self.rows()
         pulse = {rows[0]["url"]: {"state": "dead", "checked": "2026-10-01"},

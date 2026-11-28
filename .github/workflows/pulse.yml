@@ -11,6 +11,9 @@ on:
       limit:
         description: "Sites to check in this run"
         default: "25000"
+      kinds:
+        description: "Only these kinds (i independent, o organization, b company, p platform); empty for all"
+        default: ""
 
 permissions:
   contents: write
@@ -34,9 +37,10 @@ jobs:
         env:
           CRAWLER_CONTACT: ${{ secrets.CRAWLER_CONTACT }}
           LIMIT: ${{ github.event.inputs.limit || '25000' }}
+          KINDS: ${{ github.event.inputs.kinds }}
         run: |
           if [ -z "$CRAWLER_CONTACT" ]; then echo "::error::Add the CRAWLER_CONTACT secret."; exit 1; fi
-          python pulse_check.py --contact "$CRAWLER_CONTACT" --limit "$LIMIT" --workers 64 --budget 1500
+          python pulse_check.py --contact "$CRAWLER_CONTACT" --limit "$LIMIT" --workers 64 --budget 1500 --kinds "$KINDS"
       - name: Commit the shard
         run: |
           git config user.name "github-actions[bot]"
