@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crawler-for-orb"
-version = "0.6.0.22"
+version = "0.6.0.23"
 description = "Finds small independent creators on the open web and keeps the shared data behind the scrying orb."
 readme = "README.md"
 requires-python = ">=3.10"
