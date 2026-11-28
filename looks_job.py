@@ -33,6 +33,9 @@ MAX_BYTES = 3_000_000
 MAX_PIXELS = 40_000_000
 MAX_SIDE = 448
 LOGO_AT = 0.5
+LOGO_COLUMNS = 3  # the first three LOGO_PROMPTS count as logo-like
+MIN_P = 0.30
+MIN_LEAD = 0.10
 SHARED_AT = 3
 OUT = Path("data/looks")
 LOGO_PROMPTS = ["a logo", "a screenshot of a web page", "text on a plain background", "artwork", "a photograph"]
@@ -74,28 +77,40 @@ def _unit(M: np.ndarray) -> np.ndarray:
     return M / np.maximum(np.linalg.norm(M, axis=1, keepdims=True), 1e-9)
 
 
-def build_looks(sites: list[dict], fetch, model, names: list[str], today: date, k: int = 40, keep_images: dict | None = None,
-                vectors_out: dict | None = None) -> dict:
-    """sites: [{url, name, host, images: [url,...]}]. model: embed_images(list)->(vectors, logo_prob), embed_text(prompts)->matrix."""
+def embed_all(sites: list[dict], fetch, model, keep_images: dict | None = None):
+    """Download and embed every wanted image once. Returns (vec, probs): url -> unit vector, url -> prompt probabilities."""
     uses = Counter(u for s in sites for u in set(s["images"]))
     wanted = sorted(u for u, n in uses.items() if n < SHARED_AT)
     with ThreadPoolExecutor(max_workers=32) as pool:
         fetched = dict(zip(wanted, pool.map(fetch, wanted), strict=True))
     got = [u for u in wanted if fetched[u][0] is not None]
-    vec, logo = {}, {}
+    vec, probs = {}, {}
     for i in range(0, len(got), 32):
         batch = got[i:i + 32]
-        V, L = model.embed_images([fetched[u][0] for u in batch])
-        for u, v, p in zip(batch, _unit(np.asarray(V, dtype="float32")), L, strict=True):
-            vec[u], logo[u] = v, float(p)
+        V, P = model.embed_images([fetched[u][0] for u in batch])
+        for u, v, p in zip(batch, _unit(np.asarray(V, dtype="float32")), np.asarray(P, dtype="float32"), strict=True):
+            vec[u], probs[u] = v, p
     if keep_images is not None:
         keep_images.update({u: fetched[u][0] for u in got})
+    return vec, probs
 
+
+def logo_score(p) -> float:
+    """How logo- or text-graphic-like an image is: the first three prompts of LOGO_PROMPTS (a 1-number score passes through)."""
+    p = np.asarray(p)
+    return float(p) if p.ndim == 0 else float(p[:LOGO_COLUMNS].sum())
+
+
+def assemble(sites: list[dict], vec: dict, probs: dict, T_raw, names: list[str], today: date, k: int = 40,
+             model_name: str = MODEL, vectors_out: dict | None = None, logo_at: float = LOGO_AT, min_p: float = MIN_P,
+             min_lead: float = MIN_LEAD) -> dict:
+    """One vector per site (logos dropped), clusters, and confident names. T_raw: style text vectors, one row per name."""
+    logo = {u: logo_score(p) for u, p in probs.items()}
     urls, vectors, n_img = [], [], []
     dropped = used = 0
     for s in sites:
         mine = [u for u in dict.fromkeys(s["images"]) if u in vec]
-        keep = [logo[u] < LOGO_AT for u in mine]
+        keep = [logo[u] < logo_at for u in mine]
         dropped += keep.count(False)
         sv = site_vector(np.array([vec[u] for u in mine]), keep) if mine else None
         if sv is None:
@@ -106,16 +121,15 @@ def build_looks(sites: list[dict], fetch, model, names: list[str], today: date, 
         n_img.append(keep.count(True))
     V = np.array(vectors, dtype="float32") if vectors else np.zeros((0, 2), "float32")
     labels = cluster(V, k) if len(V) else np.zeros(0, dtype=int)
-    # group ids by size (largest first) so the numbering reads naturally
-    order = [c for c, _ in Counter(labels.tolist()).most_common()]
+    order = [c for c, _ in Counter(labels.tolist()).most_common()]  # group ids by size, largest first
     gid = {c: i for i, c in enumerate(order)}
-    T = _unit(np.asarray(model.embed_text([f"a {n.lower()} style design, artwork or photograph" for n in names]), dtype="float32")) if len(V) else None
+    T = _unit(np.asarray(T_raw, dtype="float32")) if len(V) else None
     groups, group_name = [], {}
     for c in order:
         members = labels == c
         cen = V[members].mean(axis=0)
         cen /= max(float(np.linalg.norm(cen)), 1e-9)
-        nm = name_group(softmax_scores(cen, T), names)
+        nm = name_group(softmax_scores(cen, T), names, min_p=min_p, min_lead=min_lead)
         group_name[gid[c]] = nm
         groups.append({"id": gid[c], "n": int(members.sum()), "name": nm})
     out_sites = {}
@@ -124,17 +138,26 @@ def build_looks(sites: list[dict], fetch, model, names: list[str], today: date, 
         top = np.argsort(-p)[:3]
         g = gid[int(c)]
         out_sites[u] = {"group": g, "name": group_name[g], "top": [[names[j], round(float(p[j]), 3)] for j in top], "n_images": n}
-    result = {
-        "model": getattr(model, "name", MODEL),
+    if vectors_out is not None:
+        vectors_out.update(urls=urls, vectors=V)
+    return {
+        "model": model_name,
         "built": today.isoformat(),
         "stats": {"sites": len(sites), "with_look": len(urls), "coverage": round(len(urls) / len(sites), 4) if sites else 0.0,
                   "images_used": used, "images_dropped_as_logo": dropped},
         "groups": groups,
         "sites": out_sites,
     }
-    if vectors_out is not None:
-        vectors_out.update(urls=urls, vectors=V)
-    return result
+
+
+def build_looks(sites: list[dict], fetch, model, names: list[str], today: date, k: int = 40, keep_images: dict | None = None,
+                vectors_out: dict | None = None, embedded_out: dict | None = None) -> dict:
+    """sites: [{url, name, host, images: [url,...]}]. model: embed_images(list)->(vectors, prompt probs), embed_text(prompts)->matrix."""
+    vec, probs = embed_all(sites, fetch, model, keep_images)
+    T = model.embed_text([f"a {n.lower()} style design, artwork or photograph" for n in names]) if vec else np.zeros((len(names), 2))
+    if embedded_out is not None:
+        embedded_out.update(vec=vec, probs=probs, T=np.asarray(T, dtype="float32"))
+    return assemble(sites, vec, probs, T, names, today, k, getattr(model, "name", MODEL), vectors_out)
 
 
 class ClipModel:
@@ -156,7 +179,7 @@ class ClipModel:
         v = _unit(v)
         z = np.exp(100 * (v @ self.logo_text.T - (v @ self.logo_text.T).max(axis=1, keepdims=True)))
         p = z / z.sum(axis=1, keepdims=True)
-        return v, p[:, :3].sum(axis=1)
+        return v, p
 
     def embed_text(self, prompts):
         with self.torch.no_grad():
@@ -168,7 +191,7 @@ class FakeModel:
 
     def embed_images(self, imgs):
         rng = np.random.default_rng(len(imgs))
-        return rng.normal(size=(len(imgs), 16)).astype("float32"), np.zeros(len(imgs))
+        return rng.normal(size=(len(imgs), 16)).astype("float32"), np.zeros((len(imgs), len(LOGO_PROMPTS)), "float32")
 
     def embed_text(self, prompts):
         return np.random.default_rng(7).normal(size=(len(prompts), 16)).astype("float32")
@@ -226,6 +249,10 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--clusters", type=int, default=40)
     ap.add_argument("--sheet-dir", help="also write a review page with embedded thumbnails here (not committed)")
+    ap.add_argument("--rebuild", action="store_true", help="regroup from data/looks/images.npz (no downloads, no model)")
+    ap.add_argument("--min-p", type=float, default=MIN_P)
+    ap.add_argument("--min-lead", type=float, default=MIN_LEAD)
+    ap.add_argument("--logo-at", type=float, default=LOGO_AT)
     ap.add_argument("--fake", action="store_true", help="random vectors, no network, no model (plumbing test)")
     a = ap.parse_args(argv)
     sf.UA = sf.UA_TEMPLATE.format(contact=a.contact)
@@ -236,17 +263,32 @@ def main(argv=None) -> int:
         from PIL import Image
 
         fetch, model = (lambda u: (Image.new("RGB", (8, 8)), "ok")), FakeModel()
+    elif a.rebuild:
+        fetch = model = None
     else:
         fetcher = sf.Fetcher(1.0, sf.UA)
         fetch, model = (lambda u: fetch_image(fetcher, u)), ClipModel()
     kept: dict = {}
     vecs: dict = {}
-    result = build_looks(sites, fetch, model, names, date.today(), k=a.clusters, keep_images=kept if a.sheet_dir else None, vectors_out=vecs)
-    urls, V = vecs["urls"], vecs["vectors"]
     OUT.mkdir(parents=True, exist_ok=True)
+    if a.rebuild:  # no network, no model: regroup from the saved image vectors
+        z = np.load(OUT / "images.npz")
+        vec = dict(zip(z["urls"].tolist(), z["vectors"].astype("float32"), strict=True))
+        probs = dict(zip(z["urls"].tolist(), z["probs"].astype("float32"), strict=True))
+        result = assemble(sites, vec, probs, z["text"], names, date.today(), a.clusters, str(z["model"]), vecs, logo_at=a.logo_at,
+                          min_p=a.min_p, min_lead=a.min_lead)
+    else:
+        emb: dict = {}
+        result = build_looks(sites, fetch, model, names, date.today(), k=a.clusters, keep_images=kept if a.sheet_dir else None,
+                             vectors_out=vecs, embedded_out=emb)
+        if emb["vec"]:
+            us = sorted(emb["vec"])
+            np.savez_compressed(OUT / "images.npz", urls=np.array(us), vectors=np.array([emb["vec"][u] for u in us]).astype("float16"),
+                                probs=np.array([emb["probs"][u] for u in us]).astype("float16"), text=emb["T"], model=result["model"])
+    urls, V = vecs["urls"], vecs["vectors"]
     (OUT / "looks.json").write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     np.savez_compressed(OUT / "vectors.npz", urls=np.array(urls), vectors=V.astype("float16"))
-    if a.sheet_dir:
+    if a.sheet_dir and kept:
         write_sheet(result, kept, sites, Path(a.sheet_dir))
     print(result["stats"], f"{time.time() - t0:.0f}s", flush=True)
     return 0

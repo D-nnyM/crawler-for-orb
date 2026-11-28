@@ -195,6 +195,12 @@ class MainTests(unittest.TestCase):
                 self.assertEqual(data["stats"]["sites"], 61)
                 self.assertEqual(data["stats"]["with_look"], 60)
                 self.assertTrue(Path("data/looks/vectors.npz").exists())
+                self.assertTrue(Path("data/looks/images.npz").exists())
+                before = Path("data/looks/looks.json").read_text(encoding="utf-8")
+                self.assertEqual(lj.main(["--contact", "x@y.z", "--rebuild"]), 0)  # no network, no model
+                after = json.loads(Path("data/looks/looks.json").read_text(encoding="utf-8"))
+                self.assertEqual(after["stats"]["with_look"], 60)
+                self.assertEqual(json.loads(before)["groups"], after["groups"])
             finally:
                 os.chdir(cwd)
 
