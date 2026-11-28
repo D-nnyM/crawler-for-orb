@@ -1,0 +1,40 @@
+name: Spike - read page text
+
+# Throwaway experiment (see spike/content_probe.py): reads the home pages of about 1,000 sample sites so the globe's
+# clusters can be compared with Curlie's category groups.
+
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: "Sites to read"
+        default: "1000"
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - name: Read the pages
+        env:
+          CRAWLER_CONTACT: ${{ secrets.CRAWLER_CONTACT }}
+        run: |
+          if [ -z "$CRAWLER_CONTACT" ]; then echo "::error::Add the CRAWLER_CONTACT secret."; exit 1; fi
+          python spike/content_probe.py --contact "$CRAWLER_CONTACT" --n "${{ github.event.inputs.n || '1000' }}"
+      - name: Commit the sample
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/spike
+          git commit -m "chore(data): spike - page text of a sample of sites"
+          git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
