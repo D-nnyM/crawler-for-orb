@@ -1,7 +1,8 @@
 """Tag a page with the visual styles and moods its own words name (the vocabulary is styles.py).
 
 Rules (see the design doc):
-- an alias in the title, description or a heading scores 3 (weak aliases count here too);
+- a strong alias in the title, description or a heading scores 3; a weak alias scores 1 in each of them, so it needs two
+  signals (for example the title and a heading); weak words joined by a hyphen ("pop-up", "K-pop") never count;
 - in the body, a style counts when its strong aliases appear twice or more (score 2); a weak alias such as "folk" only
   counts in the body when a second, different alias of the same style is on the page;
 - phrases listed in a style's not_when switch off its body-only matches;
@@ -47,12 +48,17 @@ class StyleMatcher:
         words = sorted((a for a in self._owners if not _CJK.search(a)), key=len, reverse=True)
         self._words = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(a) for a in words) + r")(?!\w)", re.I) if words else None
         self._cjk = [a for a in self._owners if _CJK.search(a)]
+        self._weak = {a for s in self.styles for a in s.weak}
 
     def _count(self, text: str) -> Counter:
         text = text.lower()
         found: Counter = Counter()
         if self._words:
-            found.update(m.group(0).lower() for m in self._words.finditer(text))
+            for m in self._words.finditer(text):
+                alias = m.group(0).lower()
+                if alias in self._weak and "-" in (text[max(0, m.start() - 1):m.start()] + text[m.end():m.end() + 1]):
+                    continue  # "pop-up", "k-pop": not the style
+                found[alias] += 1
         for a in self._cjk:
             n = text.count(a)
             if n:
@@ -69,7 +75,7 @@ class StyleMatcher:
             for found in fields:
                 present = [a for a in s.aliases if found.get(a)]
                 if present:
-                    score += 3
+                    score += 1 if all(a in s.weak for a in present) else 3
                     matched += present
             strong = sum(body.get(a, 0) for a in s.aliases if a not in s.weak)
             weak = sum(body.get(a, 0) for a in s.aliases if a in s.weak)

@@ -572,7 +572,7 @@ class FieldAndProfileTests(unittest.TestCase):
         self.assertIn("thin text (JS-rendered?)", res["indie_evidence"])
 
     def test_profile_tags_styles(self):
-        html = """<html lang="de"><head><title>Gothic ceramics</title></head><body>
+        html = """<html lang="de"><head><title>Gothic ceramics</title><meta name="description" content="Moody pots"></head><body>
         <h1>Moody clay from a small studio</h1><footer>&copy; 2021 Sam</footer>
         <p>I make mugs and bowls by hand in a small studio, then fire them in a gas kiln every month.</p></body></html>"""
         res = sf.analyze(html, "https://sam.example/")

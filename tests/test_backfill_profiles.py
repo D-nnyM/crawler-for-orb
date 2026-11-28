@@ -61,6 +61,15 @@ class BackfillTests(unittest.TestCase):
         bp.run(rows, again, limit=10, workers=2, budget_s=30, today=TODAY)
         self.assertEqual(again.calls, [])
 
+    def test_refusals_are_not_marked_dead(self):
+        class Refuses(StubFetcher):
+            def get(self, url, **_):
+                return 429, None, "HTTP 429"
+        rows = [row("https://a.example/")]
+        bp.run(rows, Refuses({}), limit=10, workers=1, budget_s=30, today=TODAY)
+        self.assertEqual(rows[0]["error"], "")  # rate limited or forbidden: alive, just not readable now
+        self.assertEqual(rows[0]["profiled_on"], "2026-11-28")
+
     def test_robots_block_is_not_marked_dead(self):
         class Blocked(StubFetcher):
             def get(self, url, **_):

@@ -32,7 +32,8 @@ ALIAS_OWNER = {
 }
 WEAK_WORDS = frozenset(
     "folk pop minimal vintage retro western industrial rustic playful moody earthy dreamy nostalgic whimsical "
-    "doodle scribble handmade heritage woodland eclectic experimental documentary rural airy boho deco aero mcm pomo".split()
+    "doodle scribble handmade heritage woodland eclectic experimental documentary rural airy boho deco aero mcm pomo "
+    "lolita noir camp memphis romantic punk handcrafted かわいい".split()
 )
 _PREFIX = re.compile(r"^(german|french|spanish|japanese|italian|portuguese|dutch|russian|chinese|korean)\s*:\s*", re.I)
 _NOTE = re.compile(r"\([^)]*\)")

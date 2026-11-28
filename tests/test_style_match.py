@@ -32,12 +32,28 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(M.match(page(body="a gothic bowl")), [])
         self.assertEqual([h.name for h in M.match(page(body="a gothic bowl, very gothic"))], ["Gothic"])
 
-    def test_weak_alias_only_in_title_description_headings(self):
-        self.assertEqual([h.name for h in M.match(page(headings=["Folk"]))], ["Folk Art"])
+    def test_weak_alias_needs_two_signals(self):
+        self.assertEqual(M.match(page(headings=["Folk"])), [])  # one mention in one place is not enough
+        self.assertEqual([h.name for h in M.match(page(title="Folk", headings=["Folk"]))], ["Folk Art"])
         self.assertEqual(M.match(page(body="folk folk folk")), [])
+
+    def test_weak_alias_joined_by_hyphen_is_ignored(self):
+        self.assertEqual(M.match(page(title="Pop-up shop", description="K-pop pop-up")), [])
+        self.assertEqual([h.name for h in M.match(page(title="Pop", description="pop"))], ["Pop Art"])
 
     def test_weak_body_counts_with_second_alias(self):
         self.assertEqual([h.name for h in M.match(page(body="some folk songs and folk art"))], ["Folk Art"])
+
+    def test_lolita_bare_word_never_tags(self):
+        lol = StyleMatcher([style("Lolita", ["lolita", "lolita fashion"], weak=["lolita"])])
+        self.assertEqual(lol.match(page(title="Lolita - a book review", body="Lolita Lolita")), [])
+        self.assertEqual([h.name for h in lol.match(page(title="Lolita fashion"))], ["Lolita"])
+
+    def test_real_list_bare_words_are_weak(self):
+        real = StyleMatcher(load_styles())
+        self.assertEqual(real.match(page(title="Lolita - Nabokov", body="Lolita Lolita")), [])
+        self.assertEqual(real.match(page(body="Vase en céramique noir. Tasse noir mat.", title="Boutique")), [])
+        self.assertEqual(real.match(page(title="The Leach Pottery", description="a pop-up pottery museum")), [])
 
     def test_lolita_needs_fashion(self):
         self.assertEqual(M.match(page(body="Lolita Lolita Lolita")), [])

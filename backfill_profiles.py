@@ -51,7 +51,8 @@ def profile_row(row: dict, fetcher, today: date) -> None:
     _, html, err = fetcher.get(row["url"])
     row["profiled_on"] = today.isoformat()
     if err:
-        if not err.startswith("blocked by robots"):  # a robots block is the owner's choice, not a dead site
+        refused = err.startswith("blocked by robots") or err in ("HTTP 401", "HTTP 403", "HTTP 429")
+        if not refused:  # a robots block or a refusal is the owner's choice or a rate limit, not a dead site
             row["error"] = err
         return
     res = sf.analyze(html, row["url"], today)
