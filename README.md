@@ -4,13 +4,14 @@ The data side of the **scrying orb**, a project that lets people browse the web 
 independent creators (artists, makers, musicians, designers, writers and more). This repository finds the sites, checks that
 they are alive, and keeps the shared data. The globe itself is built elsewhere from this data.
 
-Current version: **0.6.0.23**
+Current version: **0.6.1.0**
 
 ## What runs here (GitHub Actions)
 
 | Workflow | What it does |
 |---|---|
-| Backfill | Twice a day until done: revisits earlier sites once to fill their style, mood, language and last-active columns. |
+| Backfill | Twice a day until done: revisits earlier sites once to fill their style, mood, language, last-active and image columns. |
+| Look groups | Weekly: reads up to 4 pictures per site, drops logos, groups sites whose pictures look alike and names a group only where the model agrees. Keeps vectors and names in `data/looks/`, never the images. |
 | Crawl | Six times a day finds sites not seen before (Mastodon hashtags, OpenStreetMap, roundups, feeds) and adds them to `data/master/`. |
 
 Needs one repository secret, `CRAWLER_CONTACT` (an email address or website). It is shown to the sites visited, in the
@@ -34,6 +35,9 @@ User-Agent, so their owners can reach the operator. It is never written to the d
 | `styles.py`, `style_match.py`, `data/styles.csv` | The style vocabulary and the matcher that tags a page with styles and moods |
 | `freshness.py` | Last-active date and language of a page |
 | `backfill_profiles.py` | Revisits earlier sites once to fill the new columns |
+| `page_images.py` | Picks up to 4 content images per page (never downloads) |
+| `look_math.py` | Vectors, clustering and naming rules for look groups |
+| `looks_job.py` | The look-groups job (CLIP, run in Actions); `--rebuild` regroups from saved vectors |
 | `textfix.py` | Reads pages in the right character set; redacts e-mail addresses |
 | `data/master/` | Crawled sites, reviews, genres, handles, skipped links, queue |
 

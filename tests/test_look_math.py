@@ -37,6 +37,12 @@ class LookMathTests(unittest.TestCase):
         self.assertIsNone(lm.name_group(np.array([0.35, 0.30, 0.10]), names))
         self.assertIsNone(lm.name_group(np.array([0.25, 0.05, 0.01]), names))
 
+    def test_members_agree_needs_the_same_name_and_a_share(self):
+        self.assertTrue(lm.members_agree("Zine", ["Zine", "Zine", "Pixel", "Gothic"]))
+        self.assertFalse(lm.members_agree("Zine", ["Pixel", "Pixel", "Zine", "Gothic"]))  # members prefer another style
+        self.assertFalse(lm.members_agree("Zine", ["Zine", "A", "B", "C", "D", "E", "F"]))  # under 30% of members
+        self.assertFalse(lm.members_agree(None, ["Zine"]))
+
     def test_softmax_scores_sum_to_one(self):
         p = lm.softmax_scores(np.array([1.0, 0]), np.array([[1.0, 0], [0, 1.0], [0.7, 0.7]]))
         self.assertAlmostEqual(float(p.sum()), 1.0, places=6)

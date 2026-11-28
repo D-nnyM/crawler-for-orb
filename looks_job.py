@@ -25,17 +25,17 @@ from urllib.parse import urlsplit
 import numpy as np
 
 import shop_finder as sf
-from look_math import cluster, name_group, site_vector, softmax_scores
+from look_math import cluster, members_agree, name_group, site_vector, softmax_scores
 from styles import load_styles
 
 MODEL = "openai/clip-vit-base-patch16"
 MAX_BYTES = 3_000_000
 MAX_PIXELS = 40_000_000
 MAX_SIDE = 448
-LOGO_AT = 0.5
-LOGO_COLUMNS = 3  # the first three LOGO_PROMPTS count as logo-like
-MIN_P = 0.30
-MIN_LEAD = 0.10
+LOGO_AT = 0.85
+LOGO_COLUMNS = (0, 2)  # 'a logo' and 'text on a plain background' count as logo-like; a screenshot may still be someone's work
+MIN_P = 0.15  # with 192 styles to choose from, a probability near 0.3 is almost never reached
+MIN_LEAD = 0.05
 SHARED_AT = 3
 OUT = Path("data/looks")
 LOGO_PROMPTS = ["a logo", "a screenshot of a web page", "text on a plain background", "artwork", "a photograph"]
@@ -96,9 +96,9 @@ def embed_all(sites: list[dict], fetch, model, keep_images: dict | None = None):
 
 
 def logo_score(p) -> float:
-    """How logo- or text-graphic-like an image is: the first three prompts of LOGO_PROMPTS (a 1-number score passes through)."""
+    """How logo- or text-graphic-like an image is: the LOGO_COLUMNS prompts of LOGO_PROMPTS (a 1-number score passes through)."""
     p = np.asarray(p)
-    return float(p) if p.ndim == 0 else float(p[:LOGO_COLUMNS].sum())
+    return float(p) if p.ndim == 0 else float(p[list(LOGO_COLUMNS)].sum())
 
 
 def assemble(sites: list[dict], vec: dict, probs: dict, T_raw, names: list[str], today: date, k: int = 40,
@@ -124,12 +124,15 @@ def assemble(sites: list[dict], vec: dict, probs: dict, T_raw, names: list[str],
     order = [c for c, _ in Counter(labels.tolist()).most_common()]  # group ids by size, largest first
     gid = {c: i for i, c in enumerate(order)}
     T = _unit(np.asarray(T_raw, dtype="float32")) if len(V) else None
+    tops = [names[int(np.argmax(softmax_scores(v, T)))] if len(V) else "" for v in V]
     groups, group_name = [], {}
     for c in order:
         members = labels == c
         cen = V[members].mean(axis=0)
         cen /= max(float(np.linalg.norm(cen)), 1e-9)
         nm = name_group(softmax_scores(cen, T), names, min_p=min_p, min_lead=min_lead)
+        if not members_agree(nm, [t for t, m in zip(tops, members, strict=True) if m]):
+            nm = None
         group_name[gid[c]] = nm
         groups.append({"id": gid[c], "n": int(members.sum()), "name": nm})
     out_sites = {}

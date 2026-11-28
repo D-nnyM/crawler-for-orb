@@ -39,3 +39,11 @@ def name_group(probs: np.ndarray, names: list[str], min_p: float = 0.30, min_lea
     if best >= min_p and best - second >= min_lead - 1e-9:
         return names[int(order[0])]
     return None
+
+
+def members_agree(name: str | None, member_tops: list[str], min_share: float = 0.30) -> bool:
+    """True when the group's name is also the single most common top style among its members, for at least min_share of them."""
+    if name is None or not member_tops:
+        return False
+    best, count = max(((t, member_tops.count(t)) for t in set(member_tops)), key=lambda x: (x[1], x[0] == name))
+    return best == name and count / len(member_tops) >= min_share
