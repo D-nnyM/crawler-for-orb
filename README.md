@@ -10,6 +10,7 @@ Current version: **0.6.0.23**
 
 | Workflow | What it does |
 |---|---|
+| Backfill | Twice a day until done: revisits earlier sites once to fill their style, mood, language and last-active columns. |
 | Crawl | Six times a day finds sites not seen before (Mastodon hashtags, OpenStreetMap, roundups, feeds) and adds them to `data/master/`. |
 
 Needs one repository secret, `CRAWLER_CONTACT` (an email address or website). It is shown to the sites visited, in the
@@ -30,6 +31,9 @@ User-Agent, so their owners can reach the operator. It is never written to the d
 | `shop_finder.py` | The crawler: discovery, fetching, page analysis |
 | `run_incremental.py` | One scheduled crawl run, with a rotating mix of sources (`data/crawl_config.json`) |
 | `review_queue.py`, `categories.py` | Category and sub-genre review bookkeeping |
+| `styles.py`, `style_match.py`, `data/styles.csv` | The style vocabulary and the matcher that tags a page with styles and moods |
+| `freshness.py` | Last-active date and language of a page |
+| `backfill_profiles.py` | Revisits earlier sites once to fill the new columns |
 | `textfix.py` | Reads pages in the right character set; redacts e-mail addresses |
 | `data/master/` | Crawled sites, reviews, genres, handles, skipped links, queue |
 
