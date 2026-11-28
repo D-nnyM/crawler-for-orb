@@ -1726,3 +1726,21 @@ class MalformedLinkTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ImageColumnTests(unittest.TestCase):
+    PAGE = ('<html><head><title>Sam</title><meta property="og:image" content="/a.jpg"></head>'
+            '<body><img src="/b.jpg"><p>I make mugs and bowls by hand in a small studio every week.</p></body></html>')
+
+    def test_profile_lists_candidate_images(self):
+        res = sf.analyze(self.PAGE, "https://sam.example/")
+        self.assertEqual(res["images"], ["https://sam.example/a.jpg", "https://sam.example/b.jpg"])
+
+    def test_fill_row_writes_images(self):
+        row = sf.blank_row("s", "https://sam.example/", "")
+        sf.fill_row(row, sf.analyze(self.PAGE, "https://sam.example/"), content=True)
+        self.assertEqual(row["images"], "https://sam.example/a.jpg|https://sam.example/b.jpg")
+        self.assertRegex(row["images_on"], r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_thin_page_has_no_images(self):
+        self.assertEqual(sf.analyze("<html><body>hi</body></html>", "https://sam.example/")["images"], [])

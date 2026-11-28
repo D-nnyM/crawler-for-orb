@@ -50,6 +50,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from freshness import newest_signal, page_language
+from page_images import candidate_images
 from style_match import PageText, StyleMatcher
 from styles import load_styles
 from textfix import decode_body, redact_emails
@@ -1160,6 +1161,7 @@ def analyze(html, url, today=None):
     if image:
         image = urljoin(url, image)
     headings = tuple(" ".join(h.get_text(" ", strip=True).split()) for h in soup.find_all(["h1", "h2", "h3"])[:12])
+    images = candidate_images(soup, url)
     for t in soup(["script", "style", "noscript", "svg"]):
         t.decompose()
     paras = [" ".join(p.get_text(" ", strip=True).split()) for p in soup.find_all("p")]
@@ -1196,6 +1198,7 @@ def analyze(html, url, today=None):
         "has_about": has_about,
         "dropship_flags": flags,
         "evidence": evidence,
+        "images": images,
         "title": title,
         "description": description,
         "og_image": image,
@@ -1550,6 +1553,8 @@ def blank_row(seed, url, text):
         "lang": "",
         "last_active": "",
         "profiled_on": "",
+        "images": "",
+        "images_on": "",
         "seed": seed,
         "link_text": text,
         "host": urlparse(url).netloc,
@@ -1602,6 +1607,8 @@ def fill_row(row, res, content=False):
             lang=res["lang"],
             last_active=res["last_active"],
             profiled_on=date.today().isoformat(),
+            images="|".join(res["images"]),
+            images_on=date.today().isoformat(),
             indie_score=res["indie_score"],
             indie_evidence=redact_emails(" | ".join(res["indie_evidence"])),
             trackers=res["trackers"],

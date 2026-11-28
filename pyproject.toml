@@ -14,7 +14,7 @@ dependencies = ["requests>=2.31", "beautifulsoup4>=4.12"]
 dev = ["ruff>=0.6"]
 
 [tool.setuptools]
-py-modules = ["shop_finder", "categories", "run_incremental", "review_queue", "textfix", "styles", "style_match", "freshness", "backfill_profiles"]
+py-modules = ["shop_finder", "categories", "run_incremental", "review_queue", "textfix", "styles", "style_match", "freshness", "backfill_profiles", "page_images"]
 
 [tool.ruff]
 line-length = 120
