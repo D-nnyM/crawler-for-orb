@@ -1,0 +1,49 @@
+name: Look groups
+
+# Groups sites whose pictures look alike (looks_job.py): up to 4 images per site are read once, turned into CLIP vectors, logos are
+# dropped, sites are clustered and a group gets a style name only where the model is confident. Keeps only vectors and names in
+# data/looks/, never the images. A review page with thumbnails is kept for 3 days as a build artifact.
+
+on:
+  schedule:
+    - cron: "41 4 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: looks
+  cancel-in-progress: false
+
+jobs:
+  looks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[looks]" "transformers==4.46.3" "numpy<2" && pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Build the look groups
+        env:
+          CRAWLER_CONTACT: ${{ secrets.CRAWLER_CONTACT }}
+        run: |
+          if [ -z "$CRAWLER_CONTACT" ]; then echo "::error::Add the CRAWLER_CONTACT secret."; exit 1; fi
+          python looks_job.py --contact "$CRAWLER_CONTACT" --sheet-dir /tmp/sheet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: look-sheet
+          path: /tmp/sheet/look_sheet.html
+          retention-days: 3
+      - name: Commit the result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/looks
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git commit -m "chore(data): look groups"
+          git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
