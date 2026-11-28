@@ -1,0 +1,25 @@
+# Roundup articles: lists of other people's work ("best indie clothing brands", "tattoo artists to follow").
+# Use with:  --roundup-seeds seeds/roundup_seeds.txt
+# The article itself is not kept as a result; the sites it links to become starting sites (and are filtered
+# by --fields like everything else). Links to Instagram, marketplaces and affiliate redirects are skipped.
+#
+# These URLs came from web-search results and I have NOT opened them, so some may be paywalled, blocked by
+# robots.txt (the script then reports an error for that line) or gone. Tattoo lists mostly link to Instagram:
+# the script does not visit those accounts, but it keeps the handles in <out>_handles.csv, sorted.
+# Replace or add your own: any article that is a list of small creators works.
+#
+# indie / small clothing brands
+https://www.whowhatwear.com/best-indie-clothing-brands
+https://www.whowhatwear.com/fashion/shopping/chic-small-brands
+https://www.whowhatwear.com/small-independent-brands-edit
+https://www.whowhatwear.com/uk/small-brands-shopping-edit
+https://editorialist.com/fashion/best-indie-clothing-brands/
+https://www.womanandhome.com/fashion/indie-clothing-brands/
+https://www.essence.com/fashion/the-best-small-fashion-brands-to-shop
+https://primaryschool.substack.com/p/the-ultimate-list-of-smallindependent
+#
+# tattoo artists
+https://www.wmagazine.com/culture/tattoo-artists-to-follow-on-instagram
+https://www.printmag.com/design-inspiration/top-five-tattoo-artists-to-follow-on-instagram/
+https://inkbox.com/blog/post/12-tattoo-artists-to-follow-on-instagram
+https://thetakemagazine.com/10-new-england-tattooers-need-follow-instagram/amp/

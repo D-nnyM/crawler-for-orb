@@ -1,0 +1,76 @@
+name: Crawl
+
+# Finds new sites a little at a time and commits them to data/master/.
+# Free to run: this repository is public, so Actions minutes are unlimited. Needs one repository secret: CRAWLER_CONTACT (your email or website,
+# shown to the sites crawled in the User-Agent so they can reach you).
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # 05:17 UTC (off the hour, when GitHub's queues are quieter)
+    - cron: "17 17 * * *" # and 17:17 UTC; the crawl does nothing once max_total_sites in data/crawl_config.json is reached
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: crawl
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Check the contact secret
+        env:
+          CRAWLER_CONTACT: ${{ secrets.CRAWLER_CONTACT }}
+        run: |
+          if [ -z "$CRAWLER_CONTACT" ]; then
+            echo "::error::Add a repository secret named CRAWLER_CONTACT (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Is the site limit still open?
+        id: limit
+        run: python review_queue.py --limit-check data/crawl_config.json >> "$GITHUB_OUTPUT"
+      - if: steps.limit.outputs.open == 'true'
+        run: pip install -e .
+      - name: Crawl (stops itself after 40 minutes and keeps what it found)
+        if: steps.limit.outputs.open == 'true'
+        env:
+          CRAWLER_CONTACT: ${{ secrets.CRAWLER_CONTACT }}
+        run: |
+          timeout --signal=INT 40m python run_incremental.py || [ $? -eq 124 ]
+      - name: Is a review due?
+        id: review
+        run: |
+          python review_queue.py --notice
+          python review_queue.py | grep -q "Review due" && echo "due=true" >> "$GITHUB_OUTPUT" || echo "due=false" >> "$GITHUB_OUTPUT"
+      - name: Open an issue when a review is due
+        if: steps.review.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(gh issue list --state open --label review-due --json number --jq '.[0].number')" ]; then
+            gh label create review-due --color BFD4F2 --description "500 new pages are waiting for review" 2>/dev/null || true
+            gh issue create --label review-due --title "Review due: 500+ new pages" \
+              --body "Ask Claude to run the review (categories and sub-genres for new sites). See review_queue.py."
+          fi
+      - name: Commit new data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/master
+          if git diff --cached --quiet; then
+            echo "Nothing new today."
+            exit 0
+          fi
+          git commit -m "chore(data): add newly found sites" -m "Automated incremental crawl."
+          git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"  # on a clash the crawl's generated data wins
+          git push origin "HEAD:${GITHUB_REF_NAME}"

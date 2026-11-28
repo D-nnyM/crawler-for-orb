@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.ruff_cache/
+.pytest_cache/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local run output (the scheduled crawl keeps its results in data/master/)
+/results*.csv
+/results*.json
+/*_handles.csv
+*.local.*
+.env
